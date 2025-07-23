@@ -181,6 +181,7 @@ struct imx_pcie {
 	struct dw_pcie		*pci;
 	struct gpio_desc	*reset_gpiod;
 	struct clk_bulk_data	*clks;
+	u32			reset_gpio_delay; /* ms */
 	int			host_wake_irq;
 	int			num_clks;
 	bool			enable_ext_refclk;
@@ -982,6 +983,9 @@ static void imx_pcie_assert_core_reset(struct imx_pcie *imx_pcie)
 
 	if (imx_pcie->drvdata->core_reset)
 		imx_pcie->drvdata->core_reset(imx_pcie, true);
+
+	if (imx_pcie->reset_gpio_delay > 0)
+		msleep(imx_pcie->reset_gpio_delay);
 
 	/* Some boards don't have PCIe reset GPIO. */
 	gpiod_set_value_cansleep(imx_pcie->reset_gpiod, 1);
@@ -2034,6 +2038,10 @@ static int imx_pcie_probe(struct platform_device *pdev)
 	pci->max_link_speed = 1;
 	of_property_read_u32(node, "fsl,max-link-speed", &pci->max_link_speed);
 	imx_pcie->supports_clkreq = of_property_read_bool(node, "supports-clkreq");
+
+	/* GPIO reset delay */
+	imx_pcie->reset_gpio_delay = 0;
+	of_property_read_u32(node, "adv,reset-gpio-delay", &imx_pcie->reset_gpio_delay);
 
 	ret = devm_regulator_get_enable_optional(&pdev->dev, "vpcie3v3aux");
 	if (ret < 0 && ret != -ENODEV)
