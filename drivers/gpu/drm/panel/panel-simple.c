@@ -1391,6 +1391,32 @@ static const struct panel_desc auo_g215hvn01_0 = {
         .bus_flags = DRM_BUS_FLAG_DE_HIGH,
         .connector_type = DRM_MODE_CONNECTOR_LVDS,
 };
+
+static const struct display_timing auo_g215han01_3_timings = {
+        .pixelclock = { 147978000, 147978000, 147978000 },
+        .hactive = { 1920, 1920, 1920 },
+        .hfront_porch = { 80, 80, 80 },
+        .hback_porch = { 80, 80, 80 },
+        .hsync_len = { 20, 20, 20 },
+        .vactive = { 1080, 1080, 1080 },
+        .vfront_porch = { 20, 20, 20 },
+        .vback_porch = { 20, 20, 20 },
+        .vsync_len = { 10, 10, 10 },
+        .flags = DISPLAY_FLAGS_DE_HIGH,
+};
+
+static const struct panel_desc auo_g215han01_3 = {
+        .timings = &auo_g215han01_3_timings,
+        .num_timings = 1,
+        .bpc = 8,
+        .size = {
+                .width = 476,
+                .height = 268,
+        },
+        .bus_format = MEDIA_BUS_FMT_RGB888_1X7X4_SPWG,
+        .bus_flags = DRM_BUS_FLAG_DE_HIGH,
+        .connector_type = DRM_MODE_CONNECTOR_LVDS,
+};
 #endif
 
 static const struct drm_display_mode avic_tm070ddh03_mode = {
@@ -4796,6 +4822,9 @@ static const struct of_device_id platform_of_match[] = {
 	}, {
 		.compatible = "auo,g215hvn01_0",
 		.data = &auo_g215hvn01_0,
+	}, {
+		.compatible = "auo,g215han01_3",
+		.data = &auo_g215han01_3,
 	}, {
 #endif
 		.compatible = "avic,tm070ddh03",
