@@ -1,0 +1,24 @@
+/*
+ * Override console output and pinmux to LPUART6.
+ */
+
+/ {
+	chosen {
+		stdout-path = &lpuart6;
+	};
+};
+
+&lpuart6 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_uart6>;
+	status = "okay";
+};
+
+&scmi_iomuxc {
+	pinctrl_uart6: uart6grp {
+		fsl,pins = <
+			IMX95_PAD_GPIO_IO04__LPUART6_TX		0x31e
+			IMX95_PAD_GPIO_IO05__LPUART6_RX		0x31e
+		>;
+	};
+};
