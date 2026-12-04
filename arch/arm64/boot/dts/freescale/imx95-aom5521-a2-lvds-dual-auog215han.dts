@@ -26,7 +26,7 @@
 #include "imx95-aom5521-a2-lpi2c7.dtsi"
 #include "imx95-aom5521-a2-lpi2c8.dtsi"
 #include "imx95-aom5521-a2-lpuart5.dtsi"
-#include "imx95-aom5521-a2-lpuart6.dtsi"
+#include "imx95-aom5521-a2-lpuart6-debug-port.dtsi"
 #include "imx95-aom5521-a2-enet.dtsi"
 #include "imx95-aom5521-a2-enet-tg.dtsi"
 #include "imx95-aom5521-a2-flexspi1.dtsi"
