@@ -880,9 +880,9 @@ dtb-$(CONFIG_ARCH_MXC) += imx95-19x19-verdin-rm692c9.dtb
 imx95-19x19-verdin-root-dtbs := imx95-19x19-verdin.dtb imx95-19x19-verdin-root.dtbo
 dtb-$(CONFIG_ARCH_MXC) += imx95-19x19-verdin-root.dtb imx95-19x19-verdin-inmate.dtb
 
-dtb-$(CONFIG_ARCH_MXC) += imx95-aom5521-a2.dtb imx95-aom5521-a2-lvds0-auo.dtb imx95-aom5521-a2-lvds1-auo.dtb imx95-aom5521-a2-m2-sdio.dtb \
-			  imx95-aom5521-a2-lvds-dual.dtb imx95-aom5521-a2-auog101uan02.dtb \
-			  imx95-aom5521-a2-lvds-dual-auog215han.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx95-aom5521-a2.dtb \
+			  imx95-aom5521-a2-lvds-dual-auog215han.dtb \
+			  imx95-aom5521-a2-lvds-dual-auog215han-debug-port.dtb
 
 dtb-$(CONFIG_ARCH_MXC) += imx95-aom2521-b0.dtb imx95-aom2521-b0-lvds0-auo.dtb imx95-aom2521-b0-m2-sdio.dtb imx95-aom2521-b0-auog101uan02.dtb
 
