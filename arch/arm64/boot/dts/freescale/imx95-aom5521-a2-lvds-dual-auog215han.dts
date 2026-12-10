@@ -44,3 +44,4 @@
 #include "imx95-aom5521-a2-lvds-dual-auog215han01.dtsi"
 #include "imx95-aom5521-a2-gpiokey.dtsi"
 #include "imx95-aom5521-a2-cam-ov5640.dtsi"
+#include "imx95-aom5521-a2-m2-keyb.dtsi"
