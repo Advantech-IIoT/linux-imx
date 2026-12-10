@@ -1,0 +1,18 @@
+&gpio3 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_bkey_pwr>;
+	gpio-line-names =
+		"", "", "", "", "", "", "", "",		/*  0-7  */
+		"", "", "", "", "", "", "", "",		/*  8-15 */
+		"", "", "", "", "", "", "", "",		/* 16-23 */
+		"", "", "BKEY_PWR_OFF_R";		/* 24-26 */
+	status = "okay";
+};
+
+&scmi_iomuxc {
+	pinctrl_bkey_pwr: bkeypwrgrp {
+		fsl,pins = <
+			IMX95_PAD_CCM_CLKO1__GPIO3_IO_BIT26	0x31e
+		>;
+	};
+};
