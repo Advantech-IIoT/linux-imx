@@ -675,7 +675,7 @@ static int lt9611uxd_connector_get_modes(struct drm_connector *connector)
 }
 
 static enum drm_mode_status lt9611uxd_connector_mode_valid(struct drm_connector *connector,
-							 struct drm_display_mode *mode)
+							 const struct drm_display_mode *mode)
 {
 	u32 Pixclk;
 	//struct lt9611uxd *lt9611uxd = connector_to_lt9611uxd(connector);
@@ -693,7 +693,7 @@ static enum drm_connector_status lt9611uxd_connector_detect(struct drm_connector
 {
 	struct lt9611uxd *lt9611uxd = connector_to_lt9611uxd(connector);
 
-	return lt9611uxd->bridge.funcs->detect(&lt9611uxd->bridge);
+	return lt9611uxd->bridge.funcs->detect(&lt9611uxd->bridge, connector);
 }
 
 static const struct drm_connector_helper_funcs lt9611uxd_bridge_connector_helper_funcs = {
@@ -736,6 +736,7 @@ static int lt9611uxd_connector_init(struct drm_bridge *bridge, struct lt9611uxd 
 
 
 static int lt9611uxd_bridge_attach(struct drm_bridge *bridge,
+				 struct drm_encoder *encoder,
 				 enum drm_bridge_attach_flags flags)
 {
 	struct lt9611uxd *lt9611uxd = bridge_to_lt9611uxd(bridge);
@@ -826,7 +827,8 @@ static void lt9611uxd_bridge_mode_set(struct drm_bridge *bridge,
 	mutex_unlock(&lt9611uxd->ocm_lock);
 }
 
-static enum drm_connector_status lt9611uxd_bridge_detect(struct drm_bridge *bridge)
+static enum drm_connector_status lt9611uxd_bridge_detect(struct drm_bridge *bridge,
+							 struct drm_connector *connector)
 {
 	struct lt9611uxd *lt9611uxd = bridge_to_lt9611uxd(bridge);
 	struct device *dev = lt9611uxd->dev;
