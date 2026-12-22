@@ -154,6 +154,7 @@
 
 #define FOUT_MAX			MHZ(1250)
 #define FOUT_MIN			MHZ(40)
+#define FVCO_DIV_FACTOR                 MHZ(80)
 
 #define FVCO_CNTRL_OP_DIV_MASK		GENMASK(5, 4)
 #define FVCO_CNTRL_OP_DIV(n)		FIELD_GET(FVCO_CNTRL_OP_DIV_MASK, n)
