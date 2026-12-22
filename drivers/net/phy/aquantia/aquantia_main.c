@@ -131,6 +131,8 @@
 #define AQR107_OP_IN_PROG_SLEEP		1000
 #define AQR107_OP_IN_PROG_TIMEOUT	100000
 
+static int aqr_gen2_update_leds(struct phy_device *phydev);
+
 static void aqr113c_phy_fixup(struct phy_device *phydev)
 {
 	msleep(200);
