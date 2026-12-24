@@ -137,18 +137,17 @@
 	/delete-node/ port; /* endpoint usb3_drd_sw -> typec_dr_sw */
 };
 
-/delete-node/ &pinctrl_ptn5110; /* reference in ptn5110 node */
+/delete-node/ &pinctrl_typec; /* reference in ptn5110 node */
 /* IMX95_PAD_GPIO_IO34__GPIO5_IO_BIT14                     0x31e
 */
 
 ///////////////////////////////////////////
 ////////// EVK Flexcan1 Related ///////////
 ///////////////////////////////////////////
-/delete-node/ &reg_can1_stby;
-/delete-node/ &reg_can1_en;
+/delete-node/ &flexcan1_phy;
 
 &flexcan1 {
-	/delete-property/ xceiver-supply; /* reg_can1_stby */
+	/delete-property/ phys; /* flexcan1_phy */
 };
 
 ///////////////////////////////////////////
@@ -158,7 +157,7 @@
 	status = "disabled";
 	/delete-property/ pinctrl-names;
 	/delete-property/ pinctrl-0; /* pinctrl_flexcan2 */
-	/delete-property/ xceiver-supply; /* reg_can2_stby */
+	/delete-property/ phys; /* flexcan2_phy */
 };
 
 /delete-node/ &pinctrl_flexcan2;
@@ -190,7 +189,7 @@
         status = "disabled";
         /delete-property/ pinctrl-names;
         /delete-property/ pinctrl-0; /* pinctrl_lpi2c6 */
-        /delete-node/ i2c6-gpio-expander@21;
+        /delete-node/ gpio@21;
 };
 
 /delete-node/ &pinctrl_lpi2c6;
@@ -198,7 +197,7 @@
  * IMX95_PAD_GPIO_IO03__LPI2C6_SCL                 0x40000b9e
  */
 
-/delete-node/ &pinctrl_pcal6416; /* reference in i2c6-gpio-expander node */
+/delete-node/ &pinctrl_pcal6416; /* reference in i2c6_pcal6416 node */
 /* IMX95_PAD_CCM_CLKO3__GPIO4_IO_BIT28                     0x31e
  */
 
@@ -280,17 +279,9 @@
 //////// EVK I2C1-GPIOEXP Related /////////
 ///////////////////////////////////////////
 
-/delete-node/ &pinctrl_i2c1_pcal6408;
-/* IMX95_PAD_PDM_BIT_STREAM1__AONMIX_TOP_GPIO1_IO_BIT10    0x31e
- */
-
 ///////////////////////////////////////////
 //////// EVK I2C2-GPIOEXP Related /////////
 ///////////////////////////////////////////
-
-/delete-node/ &pinctrl_i2c2_pcal6524;
-/* IMX95_PAD_GPIO_IO34__GPIO5_IO_BIT14                     0x31e
- */
 
 ///////////////////////////////////////////
 //////// EVK I2C4-GPIOEXP Related /////////
@@ -300,12 +291,9 @@
 	/delete-property/ gpio; /* <&i2c4_gpio_expander_21 1 GPIO_ACTIVE_HIGH> */
 };
 
-&reg_can2_stby {
-	/delete-property/ gpio; /* <&i2c4_gpio_expander_21 3 GPIO_ACTIVE_HIGH> */
-};
-
-&reg_can2_en {
-	/delete-property/ gpio; /* <&i2c4_gpio_expander_21 4 GPIO_ACTIVE_HIGH> */
+&flexcan2_phy {
+	/delete-property/ enable-gpios; /* <&i2c4_gpio_expander_21 3 GPIO_ACTIVE_HIGH> */
+	/delete-property/ standby-gpios; /* <&i2c4_gpio_expander_21 4 GPIO_ACTIVE_LOW> */
 };
 
 /delete-node/ &i2c4_gpio_expander_21;
@@ -356,6 +344,11 @@
 };
 
 &pcie0 {
+	/delete-property/ pinctrl-0; /* pinctrl_pcie0 */
+	/delete-property/ pinctrl-names;
+};
+
+&pcie0_ep {
 	/delete-property/ pinctrl-0; /* pinctrl_pcie0 */
 	/delete-property/ pinctrl-names;
 };
