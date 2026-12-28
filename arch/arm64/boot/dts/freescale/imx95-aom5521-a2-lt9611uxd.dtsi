@@ -1,27 +1,49 @@
+// SPDX-License-Identifer: (GPL-2.0+ OR MIT)
+/*
+ * LT9611UXD variant of the HDMI output, at lpi2c2 0x41.
+ *
+ * Everything the two parts share -- supplies, SAI5, the DSI host, the DPU
+ * clocks -- is in imx95-aom5521-a2-hdmi-common.dtsi, which also records why
+ * the fitted part has to be read off the bus rather than off the drawing.
+ *
+ * reset-gpios is ACTIVE_HIGH although the net is named DSI_RST#. That is the
+ * driver's convention, not the signal's: it takes the line with
+ * GPIOD_OUT_HIGH and pulses 1 -> 0 -> 1, so logical 1 is the released state.
+ * ACTIVE_HIGH maps that to a physical high, which is what releases the part
+ * -- sheet 13 leaves DSI_RST# pulled to ground through R1305, so the bridge
+ * is held in reset until something drives it.
+ */
+
 / {
-	reg_hdmi_3v3: regulator-hdmi-3v3 {
-		compatible = "regulator-fixed";
-		regulator-name = "+V3.3_HDMI";
-		regulator-min-microvolt = <3300000>;
-		regulator-max-microvolt = <3300000>;
-		regulator-always-on;
-	};
-
-	reg_hdmi_1v2: regulator-hdmi-1v2 {
-		compatible = "regulator-fixed";
-		regulator-name = "+V1.2_HDMI";
-		regulator-min-microvolt = <1200000>;
-		regulator-max-microvolt = <1200000>;
-		regulator-always-on;
-	};
-
-	sound_hdmi: sound-hdmi {
+	sound_hdmi_uxd: sound-hdmi-uxd {
 		compatible = "simple-audio-card";
+		/* same card name as the other bridge's, so userspace sees one
+		 * "sound-hdmi" whichever part is fitted */
 		simple-audio-card,name = "sound-hdmi";
 		simple-audio-card,format = "i2s";
 
+		/*
+		 * The LT9611 takes the frame sync the other way round: with a
+		 * textbook I2S frame, where the first slot is carried while
+		 * LRCK is low, it plays the channels swapped. Inverting the
+		 * frame clock reaches fsl_sai as SND_SOC_DAIFMT_NB_IF, which
+		 * toggles CR4 FSP, and the two land the right way round.
+		 *
+		 * The SoC is not at fault: the codec card on sai3 is
+		 * configured without this and its channels are correct.
+		 */
+		simple-audio-card,frame-inversion;
+
 		simple-audio-card,cpu {
 			sound-dai = <&sai5>;
+			/*
+			 * Carry the samples in 32-bit slots whatever their
+			 * width. SAI5 runs at 12.288 MHz, so the 48 * Fs a
+			 * 24-bit slot asks for is not an integer divide and
+			 * the driver refuses the rate; 32-bit slots make it
+			 * 64 * Fs, which divides and is what the LT9611
+			 * datasheet asks for anyway.
+			 */
 			dai-tdm-slot-num = <2>;
 			dai-tdm-slot-width = <32>;
 		};
@@ -31,7 +53,7 @@
 		};
 	};
 
-	hdmi-connector-dsi {
+	hdmi_connector_uxd: hdmi-connector-uxd {
 		compatible = "hdmi-connector";
 		label = "hdmi";
 		type = "a";
@@ -49,8 +71,8 @@
 		compatible = "lontium,lt9611uxd";
 		reg = <0x41>;
 		#sound-dai-cells = <0>;
-		reset-gpios = <&gpio_exp2 5 GPIO_ACTIVE_HIGH>; /* DSI_RST */
-		interrupts-extended = <&gpio_exp2 3 IRQ_TYPE_EDGE_FALLING>; /* DSI_HDMI_INT */
+		reset-gpios = <&gpio_exp2 5 GPIO_ACTIVE_HIGH>;                 /* DSI_RST# */
+		interrupts-extended = <&gpio_exp2 3 IRQ_TYPE_EDGE_FALLING>;    /* DSI_HDMI_INT */
 		vcc-supply = <&reg_hdmi_3v3>;
 		vdd-supply = <&reg_hdmi_1v2>;
 
@@ -61,7 +83,7 @@
 			port@0 {
 				reg = <0>;
 				lt9611uxd_from_dsim: endpoint {
-					remote-endpoint = <&dsim_to_lt9611uxd>;
+					remote-endpoint = <&dsi_to_hdmi>;
 				};
 			};
 
@@ -75,71 +97,8 @@
 	};
 };
 
-&sai5 {
-	#sound-dai-cells = <0>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&pinctrl_sai5>;
-	assigned-clocks = <&scmi_clk IMX95_CLK_AUDIOPLL1_VCO>,
-			  <&scmi_clk IMX95_CLK_AUDIOPLL2_VCO>,
-			  <&scmi_clk IMX95_CLK_AUDIOPLL1>,
-			  <&scmi_clk IMX95_CLK_AUDIOPLL2>,
-			  <&scmi_clk IMX95_CLK_SAI5>;
-	assigned-clock-parents = <0>, <0>, <0>, <0>,
-				 <&scmi_clk IMX95_CLK_AUDIOPLL1>;
-	assigned-clock-rates = <3932160000>,
-			       <3612672000>, <393216000>,
-			       <361267200>, <12288000>;
-	fsl,sai-mclk-direction-output;
-	status = "okay";
-};
-
-&display_pixel_link {
-	status = "okay";
-};
-
-&dpu {
-	assigned-clocks = <&scmi_clk IMX95_CLK_DISP1PIX>,
-			  <&scmi_clk IMX95_CLK_VIDEOPLL1_VCO>,
-			  <&scmi_clk IMX95_CLK_VIDEOPLL1>;
-	assigned-clock-parents = <&scmi_clk IMX95_CLK_VIDEOPLL1>;
-	assigned-clock-rates = <0>, <2673000000>, <297000000>;
-};
-
-&mipi_dsi {
-	status = "okay";
-
-	ports {
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		port@1 {
-			reg = <1>;
-
-			dsim_to_lt9611uxd: endpoint {
-				remote-endpoint = <&lt9611uxd_from_dsim>;
-			};
-		};
-	};
-};
-
-&pixel_interleaver {
-	#address-cells = <1>;
-	#size-cells = <0>;
-	status = "okay";
-
-	channel@0 {
-		reg = <0>;
-		status = "okay";
-	};
-};
-
-&scmi_iomuxc {
-
-	pinctrl_sai5: sai5grp {
-		fsl,pins = <
-			IMX95_PAD_XSPI1_DATA4__SAI5_TX_DATA_BIT0	0x31e
-			IMX95_PAD_XSPI1_DATA5__SAI5_TX_SYNC		0x31e
-			IMX95_PAD_XSPI1_DATA6__SAI5_TX_BCLK		0x31e
-		>;
-	};
+/* The default downstream of the DSI host; U-Boot repoints it at the UXC when
+ * that part is the one fitted. */
+&dsi_to_hdmi {
+	remote-endpoint = <&lt9611uxd_from_dsim>;
 };

@@ -1,0 +1,17 @@
+// SPDX-License-Identifer: (GPL-2.0+ OR MIT)
+/*
+ * Run the display on i.MX95 pipeline 0: dpu_disp0 -> pixel_interleaver
+ * channel@0 -> display_pixel_link port@0. Pair with exactly one display
+ * source; two sources on one dtb take one channel each.
+ */
+
+&pixel_interleaver {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	channel@0 {
+		reg = <0>;
+		status = "okay";
+	};
+};

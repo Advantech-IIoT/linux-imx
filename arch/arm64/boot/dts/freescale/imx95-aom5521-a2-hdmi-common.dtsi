@@ -1,0 +1,120 @@
+// SPDX-License-Identifer: (GPL-2.0+ OR MIT)
+/*
+ * Everything the two MIPI-to-HDMI bridges have in common.
+ *
+ * The bridge is on the module, not the carrier: schematic A201-2 sheet 13
+ * puts it at SU1300, between the SoC's DSI and the HDMI pins on the golden
+ * fingers. One footprint takes either the LT9611UXC or the LT9611UXD -- same
+ * reset, same interrupt, same supplies, same SAI5 audio path, same DSI link.
+ * Only the I2C address differs, 0x2b for the UXC and 0x41 for the UXD, so a
+ * board can carry either and one image describes both.
+ *
+ * Which part a given board has is a stuffing option, and the drawing is not a
+ * reliable guide to it. Sheet 13 carries the note "use LT9611UXD need remove
+ * R2844, R2845, R2846, R2847, R2848 / change R1300 7.68K => 12K" and draws
+ * the part as an LT9611UXD at 0x41, but the A201-2 measured here answers at
+ * 0x2b and its UXD address is silent -- it carries a UXC. Read the bus, not
+ * the schematic; that is what U-Boot does.
+ *
+ * Both parts sit on lpi2c2, reached through the LSF0102 level shifter SU2807
+ * on sheet 23 -- the same arrangement the TPM and the RX8900 use, and the
+ * reason their addresses appear on a bus the SoC drives at 1.8 V.
+ *
+ * Declared once here rather than in each bridge's dtsi because the two would
+ * otherwise define pinctrl_sai5 twice and dtc would refuse the tree the
+ * moment both shipped together.
+ *
+ * port@1 of the DSI host carries exactly one endpoint, not one per bridge.
+ * dw-mipi-dsi looks the downstream bridge up with
+ * drm_of_find_panel_or_bridge(node, 1, 0) -- port 1, endpoint reg 0 -- and
+ * follows remote-endpoint from there, so a second endpoint at reg 1 is simply
+ * never consulted and its bridge never attaches. Both bridges therefore point
+ * their own port@0 back at this one endpoint, and U-Boot repoints its
+ * remote-endpoint at whichever part answered on I2C.
+ */
+
+/ {
+	reg_hdmi_3v3: regulator-hdmi-3v3 {
+		compatible = "regulator-fixed";
+		regulator-name = "+V3.3_HDMI";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-always-on;
+	};
+
+	reg_hdmi_1v2: regulator-hdmi-1v2 {
+		compatible = "regulator-fixed";
+		regulator-name = "+V1.2_HDMI";
+		regulator-min-microvolt = <1200000>;
+		regulator-max-microvolt = <1200000>;
+		regulator-always-on;
+	};
+};
+
+/*
+ * SAI5 carries the HDMI audio. The pads are XSPI1_DATA4/5/6 (sheet 10:
+ * SAI5_TXD0_SOC, SAI5_SYNC_SOC, SAI5_TXC_SOC), which the EVK's octal
+ * pinctrl_flexspi1 group also claims -- the base difference.dtsi deletes that
+ * group, and this is what the pads are for here. SU1301, an SN74AVC4T774 on
+ * sheet 13, shifts them to 3.3 V for the bridge.
+ */
+&sai5 {
+	#sound-dai-cells = <0>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_sai5>;
+	assigned-clocks = <&scmi_clk IMX95_CLK_AUDIOPLL1_VCO>,
+			  <&scmi_clk IMX95_CLK_AUDIOPLL2_VCO>,
+			  <&scmi_clk IMX95_CLK_AUDIOPLL1>,
+			  <&scmi_clk IMX95_CLK_AUDIOPLL2>,
+			  <&scmi_clk IMX95_CLK_SAI5>;
+	assigned-clock-parents = <0>, <0>, <0>, <0>,
+				 <&scmi_clk IMX95_CLK_AUDIOPLL1>;
+	assigned-clock-rates = <3932160000>,
+			       <3612672000>, <393216000>,
+			       <361267200>, <12288000>;
+	fsl,sai-mclk-direction-output;
+	status = "okay";
+};
+
+&display_pixel_link {
+	status = "okay";
+};
+
+&dpu {
+	assigned-clocks = <&scmi_clk IMX95_CLK_DISP1PIX>,
+			  <&scmi_clk IMX95_CLK_VIDEOPLL1_VCO>,
+			  <&scmi_clk IMX95_CLK_VIDEOPLL1>;
+	assigned-clock-parents = <&scmi_clk IMX95_CLK_VIDEOPLL1>;
+	assigned-clock-rates = <0>, <2673000000>, <297000000>;
+};
+
+&mipi_dsi {
+	status = "okay";
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@1 {
+			reg = <1>;
+
+			/* remote-endpoint is set by U-Boot; the UXD dtsi
+			 * provides the default, so a tree that never reaches
+			 * the fixup comes up on the UXD. That default is
+			 * arbitrary -- it is which bridge is fitted that
+			 * decides, and only the fixup knows. */
+			dsi_to_hdmi: endpoint { };
+		};
+	};
+};
+
+&scmi_iomuxc {
+
+	pinctrl_sai5: sai5grp {
+		fsl,pins = <
+			IMX95_PAD_XSPI1_DATA4__SAI5_TX_DATA_BIT0	0x31e
+			IMX95_PAD_XSPI1_DATA5__SAI5_TX_SYNC		0x31e
+			IMX95_PAD_XSPI1_DATA6__SAI5_TX_BCLK		0x31e
+		>;
+	};
+};

@@ -26,9 +26,6 @@ properties:
   interrupts:
     maxItems: 1
 
-  interrupts-extended:
-    maxItems: 1
-
   reset-gpios:
     maxItems: 1
     description: GPIO connected to active high RESET pin.
@@ -66,15 +63,10 @@ properties:
 required:
   - compatible
   - reg
+  - interrupts
   - vdd-supply
   - vcc-supply
   - ports
-
-anyOf:
-  - required:
-      - interrupts
-  - required:
-      - interrupts-extended
 
 additionalProperties: false
 

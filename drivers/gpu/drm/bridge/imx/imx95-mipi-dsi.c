@@ -175,6 +175,23 @@
 #define DRIVER_NAME			"imx95-mipi-dsi"
 #define DSI_FORCE_MIN_HS_CLK_RATE	1200000000UL
 
+/*
+ * Floor for the link rate of any sink driven in burst mode.
+ *
+ * The LT9611UXD does not lock onto the link reliably at the rate a mode
+ * strictly needs. Rates from 891Mbps -- what 1920x1080@60 needs -- up to
+ * around 950Mbps work for some modes and not others; from 1000Mbps up every
+ * mode tried worked, so leave room above that.
+ *
+ * Nothing in that sweep was specific to the bridge: the same 891Mbps is what
+ * a 1920x1200@60 DSI panel on this SoC asks for, and it displays nothing
+ * either. Burst mode decouples the link rate from the pixel rate, so a sink
+ * that asked for burst can be driven faster than its mode needs without
+ * changing the picture -- which makes the floor safe to apply to all of them
+ * rather than to one bridge by name.
+ */
+#define DSI_BURST_MIN_HS_CLK_RATE	1200000000UL
+
 enum dsi_pixel_link_format {
 	RGB_24BIT,
 	RGB_30BIT,
@@ -656,7 +673,6 @@ imx95_dsi_phy_pll_round_rate(struct imx95_dsi *dsi,
 				     struct phy_configure_opts_mipi_dphy *dphy_opts)
 {
 	struct imx95_dsi_phy_pll_cfg cfg = { 0 };
-	unsigned long fout;
 	unsigned int fvco_div;
 	int ret;
 
@@ -664,8 +680,14 @@ imx95_dsi_phy_pll_round_rate(struct imx95_dsi *dsi,
 	if (ret < 0)
 		return ret;
 
-	fout = data_rate_to_fout(dphy_opts->hs_clk_rate);
-	fvco_div = 8UL / min(DIV_ROUND_UP(fout, FVCO_DIV_FACTOR), 8UL);
+	/*
+	 * The Fvco_div the configuration above was found with. 6.12 derived it
+	 * from Fout with a FVCO_DIV_FACTOR constant; 6.18 picks vco_cntrl out
+	 * of vco_prop_map instead, and get_configure_from_opts() records which
+	 * entry it settled on, so read the divider back rather than recompute
+	 * it.
+	 */
+	fvco_div = vco_cntrl_to_fvco_div(vco_prop_map[cfg.vco_prop_sel].vco_cntl);
 
 	dphy_opts->hs_clk_rate = 2 * div_u64((u64)cfg.m * dsi->ref_clk_rate,
 					     cfg.n * fvco_div);
@@ -1274,7 +1296,8 @@ static int imx95_dsi_imx_host_attach(void *priv_data,
 	dsi->lanes = device->lanes;
 	dsi->format = device->format;
 	dsi->mode_flags = device->mode_flags;
-	dsi->force_min_hs_clk_rate = !strcmp(device->name, "lt9611uxd");
+	dsi->force_min_hs_clk_rate =
+		!!(device->mode_flags & MIPI_DSI_MODE_VIDEO_BURST);
 
 	dev_dbg(dsi->dev, "peripheral %s, minimum hs clock rate %s\n",
 		device->name, dsi->force_min_hs_clk_rate ? "on" : "off");

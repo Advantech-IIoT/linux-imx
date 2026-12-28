@@ -12,7 +12,6 @@
 #include <linux/of_graph.h>
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
-#include <linux/string.h>
 #include <drm/drm_drv.h>
 #include <linux/regulator/consumer.h>
 
@@ -28,10 +27,16 @@
 #include <sound/hdmi-codec.h>
 
 #define FW_SIZE (64 * 1024)
+
+/* how long to wait for the firmware to answer commands after a reset */
 #define LT9611UXD_CMD_READY_TRIES	20
 #define LT9611UXD_CMD_READY_INTERVAL_MS	100
+
+/* how long to wait for the firmware to have read the sink's EDID */
 #define LT9611UXD_EDID_TRIES		20
 #define LT9611UXD_EDID_INTERVAL_MS	100
+
+/* how much of the sink's EDID is kept while it stays plugged in */
 #define LT9611UXD_EDID_BLOCKS		2
 #define LT9611UXD_EDID_BLOCK_LEN	128
 #define LT_PAGE_SIZE 256
@@ -59,11 +64,13 @@ struct lt9611uxd {
 	const struct firmware *fw;
 	int fw_version;
 	u8 fw_crc;
-	u8 edid[LT9611UXD_EDID_BLOCKS * LT9611UXD_EDID_BLOCK_LEN];
-	unsigned long edid_valid;
 
 	bool hdmi_connected;
 	enum drm_connector_status audio_status;
+
+	/* the sink's EDID, kept until it is unplugged */
+	u8 edid[LT9611UXD_EDID_BLOCKS * LT9611UXD_EDID_BLOCK_LEN];
+	unsigned long edid_valid;
 };
 
 #define LT9611C_PAGE_CONTROL	0xff
@@ -710,11 +717,13 @@ static const struct drm_connector_funcs lt9611uxd_bridge_connector_funcs = {
 	.atomic_destroy_state = drm_atomic_helper_connector_destroy_state,
 };
 
-static int lt9611uxd_connector_init(struct drm_bridge *bridge, struct lt9611uxd *lt9611uxd)
+static int lt9611uxd_connector_init(struct drm_bridge *bridge,
+				    struct drm_encoder *encoder,
+				    struct lt9611uxd *lt9611uxd)
 {
 	int ret;
 
-	if (!bridge->encoder) {
+	if (!encoder) {
 		DRM_ERROR("lt9611uxd Parent encoder object not found");
 		return -ENODEV;
 	}
@@ -731,7 +740,7 @@ static int lt9611uxd_connector_init(struct drm_bridge *bridge, struct lt9611uxd 
 		return ret;
 	}
 
-	return drm_connector_attach_encoder(&lt9611uxd->connector, bridge->encoder);
+	return drm_connector_attach_encoder(&lt9611uxd->connector, encoder);
 }
 
 
@@ -743,7 +752,7 @@ static int lt9611uxd_bridge_attach(struct drm_bridge *bridge,
 	int ret;
 
 	if (!(flags & DRM_BRIDGE_ATTACH_NO_CONNECTOR)) {
-		ret = lt9611uxd_connector_init(bridge, lt9611uxd);
+		ret = lt9611uxd_connector_init(bridge, encoder, lt9611uxd);
 		if (ret < 0)
 			return ret;
 	}
@@ -828,7 +837,7 @@ static void lt9611uxd_bridge_mode_set(struct drm_bridge *bridge,
 }
 
 static enum drm_connector_status lt9611uxd_bridge_detect(struct drm_bridge *bridge,
-							 struct drm_connector *connector)
+							struct drm_connector *connector)
 {
 	struct lt9611uxd *lt9611uxd = bridge_to_lt9611uxd(bridge);
 	struct device *dev = lt9611uxd->dev;
@@ -849,6 +858,7 @@ static enum drm_connector_status lt9611uxd_bridge_detect(struct drm_bridge *brid
 		lt9611uxd->audio_status = connector_status_connected;
 	} else {
 		lt9611uxd->audio_status = connector_status_disconnected;
+		/* a different display may be plugged in next */
 		lt9611uxd->edid_valid = 0;
 	}
 
@@ -894,11 +904,23 @@ static int lt9611uxd_get_edid_block(void *data, u8 *buf,
 	if (len != LT9611UXD_EDID_BLOCK_LEN)
 		return -EINVAL;
 
+	/*
+	 * Serve what was read while the sink stayed plugged in. The firmware
+	 * loses the EDID whenever the video timings are set, so re-reading it
+	 * on every probe -- and DRM probes after each modeset -- would come
+	 * back empty even though the display has not moved.
+	 */
 	if (block < LT9611UXD_EDID_BLOCKS && test_bit(block, &lt9611uxd->edid_valid)) {
 		memcpy(buf, lt9611uxd->edid + block * LT9611UXD_EDID_BLOCK_LEN, len);
 		return 0;
 	}
 
+	/*
+	 * The firmware reads the EDID out of the sink itself and only then
+	 * serves it over the command interface, answering with zeroes until it
+	 * has it rather than with an error. DRM would take those zeroes as the
+	 * EDID and leave the connector with no modes at all, so keep asking.
+	 */
 	for (i = 0; i < LT9611UXD_EDID_TRIES; i++) {
 		ret = lt9611uxd_read_edid_block(lt9611uxd, buf, block);
 		if (ret)
@@ -1269,6 +1291,14 @@ retry:
 		goto err_disable_regulators;
 	}
 
+	/*
+	 * Reset the chip here rather than once everything is registered: the
+	 * firmware stops answering the I2C command interface for as long as it
+	 * reboots, and DRM probes the connector as soon as the bridge is
+	 * added, so a reset done afterwards makes that first .detect fail. The
+	 * connector is then stuck reporting disconnected until the output poll
+	 * helper happens to probe it again, up to ten seconds later.
+	 */
 	lt9611uxd_reset(lt9611uxd);
 
 	for (i = 0; i < LT9611UXD_CMD_READY_TRIES; i++) {
@@ -1291,7 +1321,6 @@ retry:
 		dev_info(dev, "command interface ready after %ums\n",
 			 i * LT9611UXD_CMD_READY_INTERVAL_MS);
 
-	lt9611uxd->bridge.funcs = &lt9611uxd_bridge_funcs;
 	lt9611uxd->bridge.of_node = lt9611uxd->client->dev.of_node;
 	lt9611uxd->bridge.ops = DRM_BRIDGE_OP_DETECT | DRM_BRIDGE_OP_EDID | DRM_BRIDGE_OP_HPD;
 	lt9611uxd->bridge.type = DRM_MODE_CONNECTOR_HDMIA;
@@ -1355,9 +1384,10 @@ static int lt9611uxd_probe(struct i2c_client *client)
 		return -ENODEV;
 	}
 
-	lt9611uxd = devm_kzalloc(dev, sizeof(*lt9611uxd), GFP_KERNEL);
-	if (!lt9611uxd)
-		return -ENOMEM;
+	lt9611uxd = devm_drm_bridge_alloc(dev, struct lt9611uxd, bridge,
+					  &lt9611uxd_bridge_funcs);
+	if (IS_ERR(lt9611uxd))
+		return PTR_ERR(lt9611uxd);
 
 	lt9611uxd->dev = dev;
 	lt9611uxd->client = client;
